@@ -35,6 +35,8 @@ type AgentCoreProxy interface {
 type AgentCoreProxyConfig struct {
 	AgentRuntimeARN string
 	MCPSessionID    string // If empty, auto-generated
+	MCPProtocolVersion string // If empty, default protocol version is used
+	EndpointQualifier string // If set, invoke against this endpoint name
 }
 
 // agentCoreProxy implements AgentCoreProxy.
@@ -60,10 +62,21 @@ func NewAgentCoreProxy(client BedrockAgentCoreClient, config AgentCoreProxyConfi
 
 // InvokeRuntime forwards an MCP JSON-RPC request to AgentCore Runtime.
 func (p *agentCoreProxy) InvokeRuntime(ctx context.Context, payload []byte) ([]byte, error) {
+	protocolVersion := p.config.MCPProtocolVersion
+	if protocolVersion == "" {
+		protocolVersion = "2024-11-05"
+	}
+
 	input := &bedrockagentcore.InvokeAgentRuntimeInput{
 		AgentRuntimeArn: aws.String(p.config.AgentRuntimeARN),
 		McpSessionId:    aws.String(p.mcpSessionID),
 		Payload:         payload,
+		ContentType:     aws.String("application/json"),
+		Accept:          aws.String("application/json, text/event-stream"),
+		McpProtocolVersion: aws.String(protocolVersion),
+	}
+	if p.config.EndpointQualifier != "" {
+		input.Qualifier = aws.String(p.config.EndpointQualifier)
 	}
 
 	output, err := p.client.InvokeAgentRuntime(ctx, input)

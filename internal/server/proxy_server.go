@@ -2,9 +2,12 @@
 package server
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/proxy"
 )
@@ -80,8 +83,12 @@ func (s *proxyServer) HandleRequest(ctx context.Context, request []byte) ([]byte
 	if err != nil {
 		return s.createErrorResponse(id, MCPErrorInternal, "Internal error: "+err.Error(), nil)
 	}
+	normalized, err := normalizeRuntimeResponse(response)
+	if err != nil {
+		return s.createErrorResponse(id, MCPErrorInternal, "Internal error: "+err.Error(), nil)
+	}
 
-	return response, nil
+	return normalized, nil
 }
 
 // handleInitialize handles the MCP initialize request locally.
@@ -101,6 +108,48 @@ func (s *proxyServer) handleInitialize(id interface{}, request map[string]interf
 		},
 	}
 	return json.Marshal(response)
+}
+
+func normalizeRuntimeResponse(payload []byte) ([]byte, error) {
+	if len(payload) == 0 {
+		return nil, fmt.Errorf("empty response from agent runtime")
+	}
+	if looksLikeJSON(payload) {
+		return payload, nil
+	}
+	return extractSSEData(payload)
+}
+
+func looksLikeJSON(payload []byte) bool {
+	for _, b := range payload {
+		switch b {
+		case ' ', '\n', '\r', '\t':
+			continue
+		case '{', '[':
+			return true
+		default:
+			return false
+		}
+	}
+	return false
+}
+
+func extractSSEData(payload []byte) ([]byte, error) {
+	scanner := bufio.NewScanner(bytes.NewReader(payload))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if strings.HasPrefix(line, "data:") {
+			data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+			if data == "" {
+				continue
+			}
+			return []byte(data), nil
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("failed to read response stream: %w", err)
+	}
+	return nil, fmt.Errorf("response stream missing data")
 }
 
 // createErrorResponse creates an MCP JSON-RPC error response.

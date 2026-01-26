@@ -13,8 +13,11 @@ import (
 	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/arn"
 	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/awsclient"
 	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/errorhandler"
+	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/handshake"
 	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/proxy"
+	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/reporter"
 	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/server"
+	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/startup"
 )
 
 const (
@@ -39,13 +42,70 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
+	var endpointARN string
+	var endpointName string
+	var remaining []string
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--endpoint-arn":
+			if i+1 >= len(args) {
+				fmt.Fprintln(stderr, "Error: --endpoint-arn requires a value")
+				return 1
+			}
+			endpointARN = args[i+1]
+			i++
+		case "--endpoint-name":
+			if i+1 >= len(args) {
+				fmt.Fprintln(stderr, "Error: --endpoint-name requires a value")
+				return 1
+			}
+			endpointName = args[i+1]
+			i++
+		default:
+			remaining = append(remaining, args[i])
+		}
+	}
+	args = remaining
+
 	// Check arguments
-	if len(args) < 1 {
+	if len(args) < 1 && endpointARN == "" {
 		printUsage(stderr)
 		return 1
 	}
 
-	arnStr := args[0]
+	var arnStr string
+	if len(args) >= 1 {
+		arnStr = args[0]
+	} else {
+		arnStr = endpointARN
+	}
+
+	if endpointARN == "" && endpointName == "" {
+		if parsedName, err := arn.ExtractEndpointName(arnStr); err == nil {
+			if runtimeARN, err := arn.ExtractRuntimeARN(arnStr); err == nil {
+				endpointARN = arnStr
+				endpointName = parsedName
+				arnStr = runtimeARN
+			}
+		}
+	}
+
+	if endpointName == "" && endpointARN != "" {
+		parsedName, parseErr := arn.ExtractEndpointName(endpointARN)
+		if parseErr != nil {
+			fmt.Fprintf(stderr, "Error: invalid endpoint ARN: %v\n", parseErr)
+			return 1
+		}
+		endpointName = parsedName
+	}
+	if endpointARN != "" && arnStr == endpointARN {
+		runtimeARN, parseErr := arn.ExtractRuntimeARN(endpointARN)
+		if parseErr != nil {
+			fmt.Fprintf(stderr, "Error: invalid endpoint ARN: %v\n", parseErr)
+			return 1
+		}
+		arnStr = runtimeARN
+	}
 
 	// Parse ARN
 	arnParser := arn.NewParser()
@@ -79,6 +139,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	// Create proxy
 	proxyConfig := proxy.AgentCoreProxyConfig{
 		AgentRuntimeARN: arnInfo.FullARN,
+		EndpointQualifier: endpointName,
 	}
 	agentProxy := proxy.NewAgentCoreProxy(client, proxyConfig)
 	defer agentProxy.Close()
@@ -90,8 +151,21 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	proxyServer := server.NewProxyServer(agentProxy, serverConfig)
 
-	// Run stdio loop
-	if err := runStdioLoop(ctx, proxyServer, os.Stdin, stdout, stderr); err != nil {
+	handshakeService := handshake.NewStartupHandshakeService(agentProxy, handshake.ClientInfo{
+		Name:    appName,
+		Version: appVersion,
+	})
+	statusReporter := reporter.NewStatusReporter(stdout, stderr)
+	startupGate := startup.Gate{
+		Handshake: handshakeService,
+		Reporter:  statusReporter,
+		Target:    arnInfo.FullARN,
+	}
+
+	// Run startup handshake, then stdio loop
+	if err := startupGate.Run(ctx, func() error {
+		return runStdioLoop(ctx, proxyServer, os.Stdin, stdout, stderr)
+	}); err != nil {
 		if ctx.Err() != nil {
 			// Context cancelled (graceful shutdown)
 			return 0
@@ -165,12 +239,18 @@ func printUsage(w io.Writer) {
 	fmt.Fprintf(w, "to Amazon Bedrock AgentCore Runtime.\n")
 	fmt.Fprintf(w, "\n")
 	fmt.Fprintf(w, "Arguments:\n")
-	fmt.Fprintf(w, "  ARN    AgentCore Runtime ARN\n")
-	fmt.Fprintf(w, "         Format: arn:aws:bedrock-agentcore:REGION:ACCOUNT_ID:runtime/RESOURCE_ID\n")
+	fmt.Fprintf(w, "  ARN    AgentCore Runtime ARN or runtime endpoint ARN\n")
+	fmt.Fprintf(w, "         Runtime: arn:aws:bedrock-agentcore:REGION:ACCOUNT_ID:runtime/RESOURCE_ID\n")
+	fmt.Fprintf(w, "         Endpoint: arn:aws:bedrock-agentcore:REGION:ACCOUNT_ID:runtime/RESOURCE_ID/endpoints/NAME\n")
+	fmt.Fprintf(w, "\n")
+	fmt.Fprintf(w, "Options:\n")
+	fmt.Fprintf(w, "  --endpoint-arn  AgentCore Runtime endpoint ARN (used to derive endpoint name)\n")
+	fmt.Fprintf(w, "  --endpoint-name Endpoint name to use as qualifier\n")
+	fmt.Fprintf(w, "  -h, --help      Show this help message\n")
 	fmt.Fprintf(w, "\n")
 	fmt.Fprintf(w, "Examples:\n")
 	fmt.Fprintf(w, "  %s arn:aws:bedrock-agentcore:us-west-2:123456789012:runtime/my-agent\n", appName)
+	fmt.Fprintf(w, "  %s --endpoint-name dev arn:aws:bedrock-agentcore:us-west-2:123456789012:runtime/my-agent\n", appName)
+	fmt.Fprintf(w, "  %s --endpoint-arn arn:aws:bedrock-agentcore:us-west-2:123456789012:runtime/my-agent/endpoints/dev\n", appName)
 	fmt.Fprintf(w, "\n")
-	fmt.Fprintf(w, "Options:\n")
-	fmt.Fprintf(w, "  -h, --help    Show this help message\n")
 }

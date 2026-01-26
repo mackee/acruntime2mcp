@@ -53,6 +53,15 @@ func TestAgentCoreProxy_InvokeRuntime_Success(t *testing.T) {
 			if params.McpSessionId == nil || *params.McpSessionId == "" {
 				t.Error("McpSessionId should be set")
 			}
+			if params.ContentType == nil || *params.ContentType != "application/json" {
+				t.Error("ContentType should be application/json")
+			}
+			if params.Accept == nil || *params.Accept != "application/json, text/event-stream" {
+				t.Error("Accept should include text/event-stream")
+			}
+			if params.McpProtocolVersion == nil || *params.McpProtocolVersion != "2024-11-05" {
+				t.Error("McpProtocolVersion should be set to default")
+			}
 
 			return &bedrockagentcore.InvokeAgentRuntimeOutput{
 				Response: &mockReadCloser{data: responseBytes},
@@ -176,6 +185,35 @@ func TestAgentCoreProxy_CustomSessionID(t *testing.T) {
 
 	if capturedSessionID != customSessionID {
 		t.Errorf("Expected session ID %q, got %q", customSessionID, capturedSessionID)
+	}
+}
+
+func TestAgentCoreProxy_EndpointQualifier(t *testing.T) {
+	var capturedQualifier *string
+
+	mock := &mockBedrockClient{
+		invokeFunc: func(ctx context.Context, params *bedrockagentcore.InvokeAgentRuntimeInput, optFns ...func(*bedrockagentcore.Options)) (*bedrockagentcore.InvokeAgentRuntimeOutput, error) {
+			capturedQualifier = params.Qualifier
+			return &bedrockagentcore.InvokeAgentRuntimeOutput{
+				Response: &mockReadCloser{data: []byte(`{"jsonrpc":"2.0","id":1,"result":{}}`)},
+			}, nil
+		},
+	}
+
+	config := AgentCoreProxyConfig{
+		AgentRuntimeARN:   "arn:aws:bedrock-agentcore:us-west-2:123456789012:runtime/test",
+		EndpointQualifier: "dev",
+	}
+	proxy := NewAgentCoreProxy(mock, config)
+
+	request := []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	_, err := proxy.InvokeRuntime(context.Background(), request)
+	if err != nil {
+		t.Fatalf("InvokeRuntime failed: %v", err)
+	}
+
+	if capturedQualifier == nil || *capturedQualifier != "dev" {
+		t.Fatalf("Qualifier = %v, want dev", capturedQualifier)
 	}
 }
 

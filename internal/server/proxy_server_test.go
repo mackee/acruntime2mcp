@@ -110,6 +110,35 @@ func TestProxyServer_HandleToolsList(t *testing.T) {
 	}
 }
 
+func TestProxyServer_HandleToolsList_EventStream(t *testing.T) {
+	mock := &mockAgentCoreProxy{
+		invokeFunc: func(ctx context.Context, payload []byte) ([]byte, error) {
+			return []byte("event: message\n" +
+				"data: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"tools\":[]}}\n\n"), nil
+		},
+	}
+
+	config := ProxyServerConfig{
+		Name:    "test-server",
+		Version: "1.0.0",
+	}
+	server := NewProxyServer(mock, config)
+
+	request := []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	response, err := server.HandleRequest(context.Background(), request)
+	if err != nil {
+		t.Fatalf("HandleRequest failed: %v", err)
+	}
+
+	var resp map[string]interface{}
+	if err := json.Unmarshal(response, &resp); err != nil {
+		t.Fatalf("Failed to unmarshal response: %v", err)
+	}
+	if resp["result"] == nil {
+		t.Fatalf("Expected result in response")
+	}
+}
+
 func TestProxyServer_HandleToolsCall(t *testing.T) {
 	mock := &mockAgentCoreProxy{
 		invokeFunc: func(ctx context.Context, payload []byte) ([]byte, error) {
