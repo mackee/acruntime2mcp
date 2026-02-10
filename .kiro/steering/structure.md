@@ -39,7 +39,7 @@ import (
     "github.com/modelcontextprotocol/go-sdk/mcp"
 
     // ローカルパッケージ
-    "github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/proxy"
+    "github.com/mackee/acruntime2mcp/internal/proxy"
 )
 ```
 

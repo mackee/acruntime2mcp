@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/handshake"
+	"github.com/mackee/acruntime2mcp/internal/handshake"
 )
 
 type fakeHandshake struct {

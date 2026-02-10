@@ -8,10 +8,10 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockagentcore"
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/arn"
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/handshake"
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/proxy"
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/server"
+	"github.com/mackee/acruntime2mcp/internal/arn"
+	"github.com/mackee/acruntime2mcp/internal/handshake"
+	"github.com/mackee/acruntime2mcp/internal/proxy"
+	"github.com/mackee/acruntime2mcp/internal/server"
 )
 
 func TestEndpointQualifiedInitializeAndToolsList(t *testing.T) {

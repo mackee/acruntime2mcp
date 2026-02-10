@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/proxy"
+	"github.com/mackee/acruntime2mcp/internal/proxy"
 )
 
 // StartupHandshakeService sends initialize and validates response.

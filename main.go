@@ -10,14 +10,14 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/arn"
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/awsclient"
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/errorhandler"
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/handshake"
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/proxy"
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/reporter"
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/server"
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/startup"
+	"github.com/mackee/acruntime2mcp/internal/arn"
+	"github.com/mackee/acruntime2mcp/internal/awsclient"
+	"github.com/mackee/acruntime2mcp/internal/errorhandler"
+	"github.com/mackee/acruntime2mcp/internal/handshake"
+	"github.com/mackee/acruntime2mcp/internal/proxy"
+	"github.com/mackee/acruntime2mcp/internal/reporter"
+	"github.com/mackee/acruntime2mcp/internal/server"
+	"github.com/mackee/acruntime2mcp/internal/startup"
 )
 
 const (

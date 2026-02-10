@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/service/bedrockagentcore"
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/proxy"
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/server"
+	"github.com/mackee/acruntime2mcp/internal/proxy"
+	"github.com/mackee/acruntime2mcp/internal/server"
 )
 
 // mockReadCloser implements io.ReadCloser for testing.

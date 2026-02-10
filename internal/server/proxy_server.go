@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/proxy"
+	"github.com/mackee/acruntime2mcp/internal/proxy"
 )
 
 // MCPErrorCode represents MCP standard error codes.

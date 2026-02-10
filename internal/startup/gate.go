@@ -3,8 +3,8 @@ package startup
 import (
 	"context"
 
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/handshake"
-	"github.com/mackee/mcp-proxy-for-agentcore-runtime/internal/reporter"
+	"github.com/mackee/acruntime2mcp/internal/handshake"
+	"github.com/mackee/acruntime2mcp/internal/reporter"
 )
 
 // Gate coordinates startup handshake and request acceptance.

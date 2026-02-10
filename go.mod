@@ -1,4 +1,4 @@
-module github.com/mackee/mcp-proxy-for-agentcore-runtime
+module github.com/mackee/acruntime2mcp
 
 go 1.25.6
 
