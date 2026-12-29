@@ -15,4 +15,4 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: mackee/workflows/govulncheck@v0.1.0
+      - uses: mackee/workflows/govulncheck@v0.1.1
