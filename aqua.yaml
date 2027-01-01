@@ -15,7 +15,7 @@ checksum:
   - darwin/arm64
 registries:
 - type: standard
-  ref: v4.464.0 # renovate: depName=aquaproj/aqua-registry
+  ref: v4.611.0 # renovate: depName=aquaproj/aqua-registry
 packages:
-- name: golang/go@go1.26.12
-- name: golang.org/x/tools/gopls@v0.21.0
+- name: golang/go@go1.27.5
+- name: golang.org/x/tools/gopls@v0.25.0
